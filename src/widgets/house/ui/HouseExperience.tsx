@@ -19,6 +19,7 @@ import {
   roomContentIndex,
   type RoomId,
 } from '@/shared/config/house';
+import { arrivalPlaceholder } from '@/shared/config/arrival-placeholder';
 import { site } from '@/shared/config/site';
 import { LocaleSwitch } from '@/features/locale/ui/LocaleSwitch';
 import type { Locale } from '@/shared/config/locale';
@@ -255,6 +256,8 @@ export function HouseExperience({
     setPhotoRoom(loaded);
   }, []);
   const activePanel = visiblePanel ?? panel;
+  const fallbackFile =
+    room === 'entrance' && !(failed && arrived) ? 'villa-arrival-off-v1' : scenePlates[room].file;
 
   return (
     <div
@@ -274,12 +277,20 @@ export function HouseExperience({
       }
     >
       <div className="house-scene" aria-hidden="true">
-        <picture className="photographic-fallback">
-          <source
-            media="(max-width: 600px)"
-            srcSet={`/scenes/${scenePlates[room].file}-small.webp`}
+        <picture
+          className="photographic-fallback"
+          style={
+            room === 'entrance' ? { backgroundImage: `url(${arrivalPlaceholder})` } : undefined
+          }
+        >
+          <source media="(max-width: 600px)" srcSet={`/scenes/${fallbackFile}-small.webp`} />
+          <img
+            src={`/scenes/${fallbackFile}.webp`}
+            alt=""
+            fetchPriority="high"
+            loading="eager"
+            decoding="sync"
           />
-          <img src={`/scenes/${scenePlates[room].file}.webp`} alt="" fetchPriority="high" />
         </picture>
       </div>
       {!failed && (
@@ -405,9 +416,17 @@ export function HouseExperience({
           onClick={() => store.getState().illuminateArrival()}
         >
           <span className="arrival-orbit" aria-hidden="true">
-            <i />
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              aria-hidden="true"
+            >
+              <path d="M12 3v8M7 5a8 8 0 1 0 10 0" />
+            </svg>
           </span>
-          <span>{t('لمس کنید؛ فضا روشن می‌شود.', 'Touch to bring the space to life.')}</span>
+          <span>{t('برای روشن کردن چراغ‌ها کلیک کنید', 'Click to turn on the lights')}</span>
         </button>
       )}
       <a

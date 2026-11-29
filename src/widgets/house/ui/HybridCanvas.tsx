@@ -129,15 +129,18 @@ function PhotoLayer({ plate, leaving, first }: { plate: Plate; leaving: boolean;
   const pulse = useRef({ x: 0.5, y: 0.5, age: 10 });
   const initialOpacity = useRef(first ? 1 : 0);
   const wasArrived = useRef(store.getState().arrivalComplete);
-  const revealAge = useRef(10);
+  const earlyArrival = useRef(first && room === 'entrance' && store.getState().arrivalComplete);
+  const revealAge = useRef(earlyArrival.current ? 0 : 10);
   const uniforms = useMemo(() => {
     const state = store.getState();
     return {
       uPlate: { value: texture },
       uLights: {
         value: new Vector4(
-          Number(state.roomLights[room]),
-          ...(state.roomLightZones[room].map(Number) as [number, number, number]),
+          earlyArrival.current ? 0 : Number(state.roomLights[room]),
+          ...(earlyArrival.current
+            ? ([0, 0, 0] as [number, number, number])
+            : (state.roomLightZones[room].map(Number) as [number, number, number])),
         ),
       },
       uRegions: {
@@ -145,7 +148,7 @@ function PhotoLayer({ plate, leaving, first }: { plate: Plate; leaving: boolean;
           .slice(0, 4)
           .map((light) => new Vector4(...light.point, ...light.radius)),
       },
-      uGardenRight: { value: Number(state.entranceGardenRight) },
+      uGardenRight: { value: earlyArrival.current ? 0 : Number(state.entranceGardenRight) },
       uTelevision: { value: Number(state.televisionOn) },
       uKind: { value: roomContentIndex[room] },
       uTime: { value: 0 },
@@ -170,7 +173,9 @@ function PhotoLayer({ plate, leaving, first }: { plate: Plate; leaving: boolean;
     revealAge.current += delta;
     const reveal = (index: number, value: boolean) =>
       Number(value) *
-      (still || room !== 'entrance' || revealAge.current >= [0.25, 0, 0.5, 0.75][index] ? 1 : 0);
+      (still || room !== 'entrance' || revealAge.current >= [0.28, 0, 0.56, 0.84, 1.12][index]
+        ? 1
+        : 0);
     u.uLights.value.set(
       damp(u.uLights.value.x, reveal(0, s.roomLights[room])),
       damp(u.uLights.value.y, reveal(1, target[0])),
@@ -178,7 +183,7 @@ function PhotoLayer({ plate, leaving, first }: { plate: Plate; leaving: boolean;
       damp(u.uLights.value.w, reveal(3, target[2])),
     );
 
-    u.uGardenRight.value = damp(u.uGardenRight.value, Number(s.entranceGardenRight));
+    u.uGardenRight.value = damp(u.uGardenRight.value, reveal(4, s.entranceGardenRight));
     u.uTelevision.value = damp(u.uTelevision.value, Number(s.televisionOn));
     u.uMotion.value = still ? 0 : 1;
     u.uPointScale.value = gl.getPixelRatio();

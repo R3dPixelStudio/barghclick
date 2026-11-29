@@ -1921,3 +1921,58 @@ html[lang="fa"] .room-copy h1 {
     padding: 24px 20px;
   }
 }
+/* The entrance remains visible while the interactive canvas initializes. */
+.house-tour[data-room="entrance"] .photographic-fallback {
+  background-position: center;
+  background-size: cover;
+}
+.house-tour[data-room="entrance"] .photographic-fallback img,
+.house-tour[data-room="entrance"][data-lit="false"] .photographic-fallback img,
+.house-tour[data-room="entrance"][data-fallback="true"] .photographic-fallback img {
+  filter: none;
+  transition: none;
+}
+.arrival-invitation {
+  flex-direction: row;
+  gap: 14px;
+  width: max-content;
+  max-width: calc(100% - 40px);
+  padding: 12px 22px;
+  border: 1px solid #ead39d9c;
+  border-radius: 48px;
+  background: #18251fee;
+  box-shadow: 0 8px 35px #0004;
+  font-size: 15px;
+  font-weight: 550;
+  text-shadow: none;
+}
+.arrival-orbit {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border: 0;
+  color: #efdaa5;
+}
+.arrival-orbit svg {
+  width: 26px;
+  height: 26px;
+}
+.arrival-orbit::after {
+  inset: 0;
+}
+.arrival-invitation:hover {
+  background: #304331;
+  border-color: #efdaa5;
+}
+.arrival-invitation:focus-visible {
+  outline: 2px solid #efdaa5;
+  outline-offset: 5px;
+}
+@media (max-width: 600px) {
+  .arrival-invitation {
+    width: auto;
+    font-size: 13px;
+    padding: 10px 17px;
+    gap: 10px;
+  }
+}
