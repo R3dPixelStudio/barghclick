@@ -27,7 +27,9 @@ import {
   journalAnchor,
   projectPenAnchor,
   photoPointToPixels,
+  plateAspect,
   plateDimensions,
+  portraitPlateSpan,
   scenePlates,
 } from '@/shared/config/scene-plates';
 
@@ -129,7 +131,6 @@ export function HouseExperience({
   const room = useExperience((s) => s.room);
   const focus = useExperience((s) => s.sceneFocus[room]);
   const sceneHost = useRef<HTMLDivElement>(null);
-  const fallbackPicture = useRef<HTMLPictureElement>(null);
   const sceneDrag = useRef({ pointerId: -1, x: 0, focus: 0.5, moved: false, room });
   const lights = useExperience((s) => s.roomLights);
   const tv = useExperience((s) => s.televisionOn);
@@ -153,15 +154,14 @@ export function HouseExperience({
 
   useEffect(() => {
     const host = sceneHost.current;
-    const picture = fallbackPicture.current;
-    if (!host || !picture) return;
+    if (!host) return;
     const place = () => {
       const { width, height } = host.getBoundingClientRect();
       const image = plateDimensions(room, width, height, focus);
-      picture.style.setProperty('--photo-width', `${image.width}px`);
-      picture.style.setProperty('--photo-height', `${image.height}px`);
-      picture.style.setProperty('--photo-left', `${image.centerX - image.width / 2}px`);
-      picture.style.setProperty('--photo-top', `${image.centerY - image.height / 2}px`);
+      host.style.setProperty('--photo-width', `${image.width}px`);
+      host.style.setProperty('--photo-height', `${image.height}px`);
+      host.style.setProperty('--photo-left', `${image.centerX - image.width / 2}px`);
+      host.style.setProperty('--photo-top', `${image.centerY - image.height / 2}px`);
     };
     const observer = new ResizeObserver(place);
     observer.observe(host);
@@ -263,10 +263,11 @@ export function HouseExperience({
         if (bounds.width / bounds.height >= 0.85 || !event.isPrimary) return;
         if (
           !(event.target instanceof Element) ||
-          !event.target.closest('.house-webgl, .television-projection')
+          !event.target.closest('.house-webgl, .television-projection[data-screen-on="false"]')
         )
           return;
         const image = plateDimensions(room, bounds.width, bounds.height, focus);
+        if (Math.abs(event.clientY - bounds.top - image.centerY) > image.height / 2) return;
         sceneDrag.current = {
           pointerId: event.pointerId,
           x: event.clientX,
@@ -280,8 +281,9 @@ export function HouseExperience({
         if (drag.pointerId !== event.pointerId || drag.room !== room) return;
         const delta = event.clientX - drag.x;
         if (!drag.moved && Math.abs(delta) <= 8) return;
+        if (!drag.moved && event.pointerType === 'mouse')
+          event.currentTarget.setPointerCapture(event.pointerId);
         drag.moved = true;
-        event.currentTarget.setPointerCapture(event.pointerId);
         const { width, height } = event.currentTarget.getBoundingClientRect();
         const image = plateDimensions(room, width, height, drag.focus);
         const next = plateDimensions(room, width, height, drag.focus - delta / image.width);
@@ -300,7 +302,15 @@ export function HouseExperience({
         sceneDrag.current.pointerId = -1;
       }}
       onClickCapture={(event) => {
-        if (sceneDrag.current.moved && event.detail > 0) {
+        const wasDrag = sceneDrag.current.moved;
+        sceneDrag.current.moved = false;
+        if (
+          wasDrag &&
+          event.detail > 0 &&
+          event.target instanceof Element &&
+          (event.target === event.currentTarget ||
+            event.target.closest('.house-webgl, .television-projection[data-screen-on="false"]'))
+        ) {
           event.preventDefault();
           event.stopPropagation();
         }
@@ -314,6 +324,9 @@ export function HouseExperience({
       data-motion={reduced ? 'reduced' : 'full'}
       style={
         {
+          '--portrait-plate-span': portraitPlateSpan,
+          '--photo-aspect': plateAspect,
+          '--initial-focus': focus ?? scenePlates[room].mobileFocus,
           '--fallback-level':
             0.08 + (0.67 * (Number(lights[room]) + zones.filter(Boolean).length)) / 4,
         } as CSSProperties
@@ -322,18 +335,14 @@ export function HouseExperience({
       <div className="house-scene" aria-hidden="true">
         <picture
           className="photographic-fallback"
-          ref={fallbackPicture}
           style={
-            {
-              '--initial-focus': focus ?? scenePlates[room].mobileFocus,
-              ...(room === 'entrance' ? { backgroundImage: `url(${arrivalPlaceholder})` } : {}),
-            } as CSSProperties
+            room === 'entrance' ? { backgroundImage: `url(${arrivalPlaceholder})` } : undefined
           }
         >
           <img
             src={`/scenes/${fallbackFile}.webp`}
             srcSet={`/scenes/${fallbackFile}-small.webp 960w, /scenes/${fallbackFile}.webp 1672w`}
-            sizes="max(100vw, 177.6833svh)"
+            sizes="(aspect-ratio < 0.85) 132vw, max(100vw, 177.6833svh)"
             alt=""
             fetchPriority="high"
             loading="eager"
@@ -438,27 +447,32 @@ export function HouseExperience({
         </div>
         <span className="scene-hint">
           <span className="mobile-pan-guide">
-            {t('↔ برای دیدن اطراف، تصویر را بکشید', '↔ Swipe to explore the scene')}
+            {t(
+              'چراغ‌ها را لمس کنید · برای دیدن اطراف، تصویر را بکشید',
+              'Tap lights · Swipe to explore',
+            )}
           </span>
-          {room === 'entrance'
-            ? t('نمای ساختمان یا باغ را لمس کنید.', 'Touch the façade or the garden.')
-            : room === 'work'
-              ? t(
-                  'برای دیدن پروژه‌ها، تلویزیون را لمس کنید.',
-                  'Touch the television to see our work.',
-                )
-              : room === 'project'
+          <span className="scene-context">
+            {room === 'entrance'
+              ? t('نمای ساختمان یا باغ را لمس کنید.', 'Touch the façade or the garden.')
+              : room === 'work'
                 ? t(
-                    'از ایده تا اجرا، دربارهٔ پروژه‌تان صحبت کنیم.',
-                    'Open the project brief from the pen on the table.',
+                    'برای دیدن پروژه‌ها، تلویزیون را لمس کنید.',
+                    'Touch the television to see our work.',
                   )
-                : room === 'journal'
-                  ? t('یادداشت‌هایی از طراحی و اجرا.', 'Notes on design and installation.')
-                  : t(
-                      'نور زیر آب، گرمای سونا، فضای تمرین.',
-                      'Underwater light. Sauna warmth. Room to train.',
-                    )}
-          <small className="concept-space">{t('فضای مفهومی', 'Concept space')}</small>
+                : room === 'project'
+                  ? t(
+                      'از ایده تا اجرا، دربارهٔ پروژه‌تان صحبت کنیم.',
+                      'Open the project brief from the pen on the table.',
+                    )
+                  : room === 'journal'
+                    ? t('یادداشت‌هایی از طراحی و اجرا.', 'Notes on design and installation.')
+                    : t(
+                        'نور زیر آب، گرمای سونا، فضای تمرین.',
+                        'Underwater light. Sauna warmth. Room to train.',
+                      )}
+            <small className="concept-space">{t('فضای مفهومی', 'Concept space')}</small>
+          </span>
         </span>
       </main>
       {room === 'entrance' && !arrived && (

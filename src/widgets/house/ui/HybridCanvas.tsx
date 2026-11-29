@@ -314,6 +314,7 @@ function PhotoTarget({
 }
 function SurfaceProjector({
   offsetX,
+  offsetY,
   room,
   imageWidth,
   imageHeight,
@@ -321,6 +322,7 @@ function SurfaceProjector({
 }: {
   room: RoomId;
   offsetX: number;
+  offsetY: number;
   imageWidth: number;
   imageHeight: number;
   surface: RefObject<HTMLDivElement | null>;
@@ -335,7 +337,7 @@ function SurfaceProjector({
     for (let i = 0; i < 4; i++) {
       const uv = televisionCorners[i];
       projected[i]
-        .set((uv[0] - 0.5) * imageWidth + offsetX, (0.5 - uv[1]) * imageHeight, 0.02)
+        .set((uv[0] - 0.5) * imageWidth + offsetX, (0.5 - uv[1]) * imageHeight + offsetY, 0.02)
         .project(camera);
       projected[i].set(
         ((projected[i].x + 1) * size.width) / 2,
@@ -409,6 +411,8 @@ function Scene(props: Props) {
   const image = plateDimensions(room, size.width, size.height, focus);
   const width = image.width / 100,
     height = image.height / 100;
+  const offsetX = (image.centerX - size.width / 2) / 100;
+  const offsetY = (size.height / 2 - image.centerY) / 100;
   useEffect(() => {
     const sync = () => setVisible(!document.hidden);
     const lost = (event: Event) => {
@@ -439,7 +443,8 @@ function Scene(props: Props) {
     <>
       <CameraRig />
       <SurfaceProjector
-        offsetX={(image.centerX - size.width / 2) / 100}
+        offsetX={offsetX}
+        offsetY={offsetY}
         room={room}
         imageWidth={width}
         imageHeight={height}
@@ -457,7 +462,8 @@ function Scene(props: Props) {
       {room === 'project' && (
         <PhotoTarget
           point={projectPenAnchor}
-          offsetX={(image.centerX - size.width / 2) / 100}
+          offsetX={offsetX}
+          offsetY={offsetY}
           width={0.11}
           height={0.055}
           imageWidth={width}
@@ -468,8 +474,8 @@ function Scene(props: Props) {
       {room === 'journal' && (
         <PhotoTarget
           point={journalAnchor}
-          offsetX={(image.centerX - size.width / 2) / 100}
-          offsetY={(size.height / 2 - image.centerY) / 100}
+          offsetX={offsetX}
+          offsetY={offsetY}
           width={0.21}
           height={0.1}
           imageWidth={width}
