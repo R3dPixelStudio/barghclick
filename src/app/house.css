@@ -680,26 +680,6 @@ html[lang="fa"] .room-copy h1 {
   font-size: 27px;
   color: #d1d4af;
 }
-.house-film {
-  position: fixed;
-  inset: 0;
-  background: #080e0a;
-  z-index: 95;
-}
-.house-film video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.house-film > button {
-  position: absolute;
-  bottom: 30px;
-  inset-inline-end: 30px;
-  border: 1px solid #b9c79b55;
-  padding: 15px 25px;
-  background: #15220fd1;
-  font-size: 13px;
-}
 .house-no-script {
   position: fixed;
   inset: 0;
@@ -1111,7 +1091,7 @@ html[lang="fa"] .room-copy h1 {
   transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .room-copy {
-  animation: room-arrival 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: room-arrival 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .house-dialog .brief-question,
 .house-dialog .brief-contact-form,
@@ -1155,19 +1135,14 @@ html[lang="fa"] .room-copy h1 {
 .house-dialog .solid-button:not(:disabled):active {
   transform: scale(0.98);
 }
-.house-film {
-  animation: film-arrival 0.6s ease-out both;
-}
 @keyframes room-arrival {
   from {
     opacity: 0;
-    transform: translateY(16px);
-    filter: blur(5px);
+    transform: translateY(7px);
   }
   to {
     opacity: 1;
     transform: none;
-    filter: blur(0);
   }
 }
 @keyframes panel-arrival {
@@ -1178,14 +1153,6 @@ html[lang="fa"] .room-copy h1 {
   to {
     opacity: 1;
     transform: none;
-  }
-}
-@keyframes film-arrival {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
   }
 }
 @media (max-width: 600px) {
@@ -1974,5 +1941,63 @@ html[lang="fa"] .room-copy h1 {
     font-size: 13px;
     padding: 10px 17px;
     gap: 10px;
+  }
+}
+/* Keep the photo backdrop and interactive plane on the same crop. */
+.house-tour .photographic-fallback img {
+  inset: auto;
+  top: var(--photo-top, 0px);
+  left: var(--photo-left, 0px);
+  width: var(--photo-width, 100%);
+  height: var(--photo-height, 100%);
+}
+.house-tour[data-room="entrance"] .photographic-fallback {
+  background-size: var(--photo-width, cover) var(--photo-height, auto);
+  background-position: var(--photo-left, center) var(--photo-top, center);
+  background-repeat: no-repeat;
+}
+.mobile-pan-guide {
+  display: none;
+}
+@media (max-aspect-ratio: 849 / 1000) {
+  .photographic-fallback {
+    --photo-width: 177.6833svh;
+    --photo-height: 100svh;
+    --photo-top: 0px;
+    --photo-left: calc(50vw - 177.6833svh * var(--initial-focus, 0.5));
+  }
+  .house-tour[data-room] .photographic-fallback img {
+    filter: none;
+  }
+  .house-webgl canvas,
+  .television-projection {
+    touch-action: none;
+  }
+  .mobile-pan-guide {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 10px;
+    color: #e5dfcd;
+  }
+  .scene-hint .concept-space {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 849 / 1000) {
+  .immersive-home .assistant-launcher {
+    inset: auto;
+    inset-inline-end: 16px;
+    inset-block-end: 178px;
+    inline-size: 44px;
+    block-size: 44px;
+    min-block-size: 44px;
+  }
+}
+@media (max-aspect-ratio: 849 / 1000) {
+  .immersive-home .assistant-launcher {
+    inset: auto;
+    left: auto;
+    right: 16px;
+    bottom: 178px;
   }
 }

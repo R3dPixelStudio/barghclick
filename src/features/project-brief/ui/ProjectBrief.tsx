@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Locale } from '@/shared/config/locale';
-import { LightControl } from '@/widgets/building/ui/BuildingExperience';
 import { questions } from '../model/questions';
 import { readinessQuestion } from '../model/readiness';
 import { projectRoute } from '@/shared/config/project-route';
@@ -29,7 +28,6 @@ export function ProjectBrief({ locale }: { locale: Locale }) {
   const submitting = useRef(false);
   const submission = useRef<AbortController | null>(null);
   useEffect(() => () => submission.current?.abort(), []);
-  const powered = useExperience((state) => state.circuits.project);
   const preset = useExperience((state) => state.briefPreset);
   const store = useExperienceApi();
   const sequence = [
@@ -89,7 +87,7 @@ export function ProjectBrief({ locale }: { locale: Locale }) {
         body: JSON.stringify({
           ...answers,
           name: form.get('name'),
-          contact: form.get('contact'),
+          phone: form.get('phone'),
           location: form.get('location'),
           message: form.get('message') || '',
           website: form.get('website') || '',
@@ -105,8 +103,7 @@ export function ProjectBrief({ locale }: { locale: Locale }) {
     }
   }
   return (
-    <div className="guided-brief" data-step={step} data-powered={powered}>
-      <LightControl id="project" />
+    <div className="guided-brief" data-step={step}>
       <nav className="brief-progress" aria-label={t('مراحل تعریف پروژه', 'Project brief progress')}>
         {sequence.map((item, index) => (
           <button
@@ -137,8 +134,8 @@ export function ProjectBrief({ locale }: { locale: Locale }) {
           <h3>{t('مسیر پروژهٔ شما مشخص شد.', 'Your next connection is taking shape.')}</h3>
           <p>
             {t(
-              'خلاصهٔ درخواست و اطلاعات تماس شما ثبت شد.',
-              'Your project brief and contact details have been received.',
+              'درخواستتان ثبت شد. تیم برق کلیک برای پیگیری با شمارهٔ شما تماس می‌گیرد.',
+              'We received your request. The BarghClick team will call you at the number you provided.',
             )}
           </p>
           <button
@@ -286,8 +283,16 @@ export function ProjectBrief({ locale }: { locale: Locale }) {
               <input name="name" required autoComplete="name" maxLength={100} />
             </label>
             <label>
-              {t('شماره تماس یا ایمیل', 'Phone or email')}
-              <input name="contact" required autoComplete="email" dir="auto" maxLength={180} />
+              {t('شماره تماس برای پیگیری', 'Callback phone number')}
+              <input
+                name="phone"
+                type="tel"
+                required
+                autoComplete="tel"
+                dir="ltr"
+                maxLength={30}
+                pattern={String.raw`[+0-9۰-۹٠-٩\s\(\)\-]{7,30}`}
+              />
             </label>
           </div>
           <label>
@@ -338,7 +343,7 @@ export function ProjectBrief({ locale }: { locale: Locale }) {
             <button className="solid-button" type="submit" disabled={status === 'sending'}>
               {status === 'sending'
                 ? t('در حال ثبت…', 'Sending…')
-                : t('شروع گفت‌وگو دربارهٔ پروژه', 'Start the project conversation')}
+                : t('درخواست تماس', 'Request a callback')}
               <span aria-hidden="true">↗</span>
             </button>
           </div>

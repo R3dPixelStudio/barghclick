@@ -274,6 +274,7 @@ export async function handleContent(
       const inquiry = validateInquiry(await readJson(request));
       if (!(await store.addInquiry(inquiry, await services.fingerprint(request))))
         throw new HttpError(429, 'Please wait before submitting another enquiry');
+      services.notifyInquiry?.(inquiry);
       return json({ received: true }, 201);
     }
     if (path === '/api/chat' && request.method === 'POST') {

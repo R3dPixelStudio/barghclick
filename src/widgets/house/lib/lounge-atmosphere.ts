@@ -19,7 +19,9 @@ float loungeEnergy(vec2 p){
 vec2 loungeFlameWind(vec2 p){
   float flame=max(ellipse(p,vec2(.545,.789),vec2(.003,.010)),
     max(ellipse(p,vec2(.568,.759),vec2(.003,.010)),ellipse(p,vec2(.575,.823),vec2(.003,.009))));
-  return vec2(sin(uTime*4.3)*.00065*flame*uMotion,0.);
+  float foliage=smoothstep(.18,.78,ellipse(p,vec2(.085,.36),vec2(.047,.12)));
+  float sway=sin(uTime*.86+p.y*19.)*.00155*foliage;
+  return vec2((sin(uTime*4.3)*.00065*flame+sway)*uMotion,0.);
 }
 vec3 loungeAtmosphereColor(vec2 p,vec3 color){
   float tank=loungeTank(p);

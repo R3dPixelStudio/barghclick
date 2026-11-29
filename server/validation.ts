@@ -53,9 +53,15 @@ export function validateInquiry(input: unknown) {
   const type = field(value, 'type', 30, true);
   if (!['development', 'home', 'renovation'].includes(type))
     throw new HttpError(400, 'Invalid project type');
-  const contact = field(value, 'contact', 180, true);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact) && !/^[+\d۰-۹٠-٩\s()-]{7,30}$/.test(contact))
-    throw new HttpError(400, 'Enter an email address or phone number');
+  const hasCallbackPhone = value.phone !== undefined;
+  const contact = hasCallbackPhone
+    ? field(value, 'phone', 30, true)
+    : field(value, 'contact', 180, true);
+  const phoneDigits = contact.replace(/[^\d۰-۹٠-٩]/g, '').length;
+  const phoneValid = /^[+\d۰-۹٠-٩\s()-]+$/.test(contact) && phoneDigits >= 7 && phoneDigits <= 15;
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact);
+  if (!phoneValid && (hasCallbackPhone || !emailValid))
+    throw new HttpError(400, hasCallbackPhone ? 'Enter a callback phone number' : 'Enter an email address or phone number');
   const guided = value.phase !== undefined;
   if (
     guided &&

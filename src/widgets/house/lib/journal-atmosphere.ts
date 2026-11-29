@@ -10,7 +10,7 @@ float journalSky(vec2 p){
 vec2 journalCloudDrift(vec2 p){
   vec2 clouds=vec2(sin(uTime*.030)*.014,sin(uTime*.021)*.003)*journalSky(p);
   float leaves=ellipse(p,vec2(.440,.267),vec2(.075,.155))*(1.-smoothstep(.39,.45,p.y));
-  vec2 breeze=vec2(sin(uTime*.73+p.y*19.)*.0024,sin(uTime*.57+p.x*31.)*.00065)*leaves;
+  vec2 breeze=vec2(sin(uTime*.73+p.y*19.)*.0030,sin(uTime*.57+p.x*31.)*.00082)*leaves;
   return (clouds+breeze)*uMotion;
 }
 vec3 journalRelight(vec2 p,vec3 original){

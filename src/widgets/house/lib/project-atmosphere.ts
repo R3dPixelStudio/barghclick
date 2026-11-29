@@ -27,7 +27,7 @@ vec2 projectWind(vec2 p){
   float garden=ellipse(p,vec2(.68,.46),vec2(.065,.07));
   float mask=max(max(canopy,grasses),max(trailing,garden));
   float gust=sin(uTime*.72+p.y*14.)*.7+sin(uTime*1.24+p.x*27.)*.3;
-  vec2 wind=vec2(gust*.0019,sin(uTime*.64+p.x*23.)*.00045)*mask;
+  vec2 wind=vec2(gust*.00255,sin(uTime*.64+p.x*23.)*.0006)*mask;
   float sky=region(p,vec4(.71,.025,.98,.23),.025);
   wind.x+=sin(uTime*.06)*.004*sky;
   return wind*uMotion;
@@ -69,7 +69,7 @@ vec3 projectAtmosphereColor(vec2 p,vec3 color){
     color=mix(color,vec3(.66,.69,.72),smoke);
   }
   // Small flames remain inside the coal bed and never depend on light switches.
-  for(int i=0;i<3;i++){
+  if(p.x>.840&&p.x<.920&&p.y>.50&&p.y<.536) for(int i=0;i<3;i++){
     float seed=float(i);
     float x=.848+seed*.031;
     float base=.518+seed*.004;

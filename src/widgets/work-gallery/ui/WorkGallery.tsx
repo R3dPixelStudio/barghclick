@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useExperience } from '@/entities/experience/model/provider';
-import { LightControl } from '@/widgets/building/ui/BuildingExperience';
 import { conceptGallery, showcase, type GalleryItem } from '@/shared/config/showcase';
 import type { Locale } from '@/shared/config/locale';
 import { hasCaseStudy, caseStudyPath } from '@/shared/config/case-study';
@@ -76,11 +75,10 @@ function WorkMedia({
   );
 }
 
-export function WorkGallery({ locale, embedded = false }: { locale: Locale; embedded?: boolean }) {
-  const powered = useExperience((s) => (embedded ? s.televisionOn : s.circuits.work));
+export function WorkGallery({ locale }: { locale: Locale }) {
+  const powered = useExperience((s) => s.televisionOn);
   const paused = useExperience((s) => s.motionPaused);
   const reduced = useExperience((s) => s.reducedMotion);
-  const televisionOn = useExperience((s) => s.televisionOn);
   const [items, setItems] = useState<GalleryItem[]>(conceptGallery);
   const selected = useExperience((s) => s.galleryIndex);
   const setSelected = useExperience((s) => s.setGalleryIndex);
@@ -88,11 +86,11 @@ export function WorkGallery({ locale, embedded = false }: { locale: Locale; embe
   const [expanded, setExpanded] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (embedded && !televisionOn)
+    if (!powered)
       root.current?.querySelectorAll('video').forEach((video) => {
         video.pause();
       });
-  }, [embedded, televisionOn]);
+  }, [powered]);
   const restoreFocus = useRef(false);
   const drag = useRef<{ x: number; y: number; dragged: boolean } | null>(null);
   const copy = showcase[locale];
@@ -152,7 +150,7 @@ export function WorkGallery({ locale, embedded = false }: { locale: Locale; embe
   if (!current) return null;
   return (
     <div
-      className={embedded ? 'work-gallery tv-gallery' : 'work-gallery'}
+      className="work-gallery tv-gallery"
       ref={root}
       data-powered={powered}
       data-selected={selected}
@@ -256,7 +254,6 @@ export function WorkGallery({ locale, embedded = false }: { locale: Locale; embe
           </p>
         </div>
         <div className="gallery-controls">
-          {!embedded && <LightControl id="work" />}
           {expanded && (
             <button
               className="gallery-collapse"

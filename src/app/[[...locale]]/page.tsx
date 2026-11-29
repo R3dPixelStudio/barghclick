@@ -14,7 +14,7 @@ export default async function Home({ params }: { params: Promise<{ locale?: stri
     <div className="immersive-home">
       <HouseExperience
         locale={locale}
-        gallery={<WorkGallery locale={locale} embedded />}
+        gallery={<WorkGallery locale={locale} />}
         brief={
           <>
             <span className="house-panel-kicker">
@@ -67,7 +67,6 @@ export default async function Home({ params }: { params: Promise<{ locale?: stri
           </p>
           <a href={`/${locale}/projects/`}>{fa ? 'پروژه‌ها' : 'Projects'}</a>
           <a href={`/${locale}/journal/`}>{fa ? 'مجله' : 'Journal'}</a>
-          <a href={`/client/?lang=${locale}`}>{fa ? 'پروژهٔ من' : 'My project'}</a>
         </div>
       </noscript>
     </div>

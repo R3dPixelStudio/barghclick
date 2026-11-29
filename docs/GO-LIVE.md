@@ -69,12 +69,23 @@ Worker Settings → Variables and Secrets is an alternative to the `secret put` 
 3. In **Media library**, upload a compressed image. In **Portfolio**, add its Persian/English title, description and image alt text, then publish. Confirm it appears in the gallery. Images are limited to 8 MiB; compressed MP4/WebM clips to 20 MiB.
 4. Create a journal draft, choose its language, add a cover from Media library, preview and publish. Confirm its article URL works. Drafts stay private.
 5. In **Assistant**, check that Groq is configured, review the company knowledge and persona, choose a model available on your account and enable it. The initial default is `openai/gpt-oss-20b`. Test a short Persian FAQ and an English FAQ. The key stays on the Worker; the response contains only the final answer. Groq Free account limits apply separately.
-6. Submit a project brief and confirm it appears in the authenticated inbox. There is no automatic email service.
+6. Submit a project brief and confirm it appears in the authenticated inbox. With callback email configured, check that the verified destination receives it.
 7. Sign out. Opening `/api/admin/posts` while signed out must return `401`.
 
 Local `.data/content.sqlite` is not uploaded by a code deployment. Populate the live database through the deployed admin. Media URLs are public; private client drawings should not go into Media library.
 
 Groq references: [API keys](https://console.groq.com/keys), [supported models](https://console.groq.com/docs/models), [reasoning response controls](https://console.groq.com/docs/reasoning). A real provider request still needs your key and has not been verified locally without it.
+
+## Callback emails
+
+The Worker saves each accepted brief in D1 and sends a plain-text callback notification with the visitor’s phone number and project details. If delivery fails, the saved brief is still available under **Admin → Project enquiries**. Failed delivery is logged with the request ID.
+
+1. In Cloudflare, open **Compute → Email Service → Email Sending** and onboard `barghclick.ir`. The Worker sends as `callbacks@barghclick.ir`.
+2. Under **Email Routing → Destination Addresses**, add the team's Gmail and confirm the verification email.
+3. Set the Worker runtime secret `CALLBACK_EMAIL_TO` to the verified Gmail. Use **Settings → Variables and Secrets** on the production Worker. The `CALLBACK_EMAIL` binding is in Wrangler config.
+4. Deploy and submit a sample brief with permission to use the callback phone number. Confirm that it appears in both Gmail and the admin inbox.
+
+[Send emails with Cloudflare](https://developers.cloudflare.com/email-service/get-started/send-emails/) · [Verify a destination address](https://developers.cloudflare.com/email-service/configuration/destination-addresses/)
 
 ## Connect GitHub builds after the first successful launch
 

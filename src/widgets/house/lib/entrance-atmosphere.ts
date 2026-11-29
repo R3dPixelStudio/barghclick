@@ -6,11 +6,11 @@ float plantingMask(vec2 p){
   float border=ellipse(p,vec2(.79,.68),vec2(.19,.037));
   return max(max(tree,willow),max(grasses,border));
 }
-vec2 entranceWind(vec2 p,float life){
+vec2 entranceWind(vec2 p){
   float t=uTime*uMotion;
   float canopy=smoothstep(.15,.85,plantingMask(p));
   float breeze=sin(t*.82+p.y*12.)*.7+sin(t*1.53+p.x*23.)*.3;
-  vec2 wind=vec2(breeze*.0015,sin(t*1.1+p.x*30.)*.0004)*canopy;
+  vec2 wind=vec2(breeze*.00235,sin(t*1.1+p.x*30.)*.0006)*canopy;
   float sky=smoothstep(.32,.36,p.x)*(1.-smoothstep(.14,.18,p.y));
   float moon=1.-smoothstep(.025,.06,length((p-vec2(.937,.096))*vec2(1.777,1.)));
   wind.x+=sin(t*.055)*.008*sky*(1.-moon);
@@ -27,9 +27,15 @@ vec3 entranceAtmosphereColor(vec2 p,vec3 original){
     *region(p,vec4(.10,.30,.30,.52),.012);
   facade*=1.-redLeaves;
   float entry=region(p,vec4(.372,.386,.511,.710),.006);
-  float living=region(p,vec4(.542,.457,.828,.680),.005);
+  // Foreground foliage crosses the lower window and climbs up its right edge.
+  float plantTop=.684-.020*smoothstep(.575,.650,p.x)
+    +.008*smoothstep(.65,.70,p.x)-.012*smoothstep(.72,.79,p.x)
+    -.047*smoothstep(.785,.827,p.x);
+  float foreground=region(p,vec4(.584,plantTop,.863,.744),.004);
+  float living=region(p,vec4(.542,.457,.828,.680),.003)*(1.-foreground);
   float gardenLeft=ellipse(p,vec2(.13,.67),vec2(.18,.15))*.85;
   float gardenRight=max(region(p,vec4(.565,.725,1.,.779),.004),ellipse(p,vec2(.92,.65),vec2(.09,.09))*.85);
+  gardenRight=max(gardenRight,foreground*smoothstep(.60,.73,p.y)*.8);
   float architecture=max(facade,max(entry,living));
   gardenLeft*=1.-architecture;
   gardenRight*=1.-architecture;
@@ -69,8 +75,10 @@ vec3 entranceAtmosphereColor(vec2 p,vec3 original){
       color=mix(color,vec3(.018,.025,.034),silhouette*edge*sky*.95);
     }
   }
+  if(uMotion<.5||uLights.w<.001) return color;
   // Leaf-shaped shadows move only over the rear living-room wall.
   float wall=region(p,vec4(.765,.515,.799,.610),.006);
+  if(wall<.001) return color;
   float shadow=0.;
   for(int i=0;i<4;i++){
     float seed=float(i);

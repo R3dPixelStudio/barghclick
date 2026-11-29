@@ -1,9 +1,10 @@
-import type { D1Database, Fetcher, ExecutionContext } from '@cloudflare/workers-types';
+import type { D1Database, Fetcher, ExecutionContext, SendEmail } from '@cloudflare/workers-types';
 import { AdminAuth } from '../server/admin-auth.ts';
 import { ClientProjects } from '../server/client-projects.ts';
 import { handleContent } from '../server/handler.ts';
 import { Repository } from '../server/repository.ts';
 import { d1Driver } from '../server/d1.ts';
+import { callbackEmail } from '../server/callback-email.ts';
 
 export type Env = {
   DB: D1Database;
@@ -12,6 +13,8 @@ export type Env = {
   SITE_ORIGIN?: string;
   IP_HASH_SALT?: string;
   GROQ_API_KEY?: string;
+  CALLBACK_EMAIL?: SendEmail;
+  CALLBACK_EMAIL_TO?: string;
 };
 export default {
   async fetch(request: Request, env: Env, context: ExecutionContext) {
@@ -52,11 +55,19 @@ export default {
       const cached = await cache.match(request);
       if (cached) return cached;
     }
+    const recipient = env.CALLBACK_EMAIL_TO?.trim();
+    const email = env.CALLBACK_EMAIL;
     const response = await handleContent(request, {
       store,
       authenticate: (req) => auth.authenticate(req),
       siteOrigin: env.SITE_ORIGIN,
       ai: { key: env.GROQ_API_KEY },
+      notifyInquiry: email && recipient ? (inquiry) => {
+        context.waitUntil(Promise.resolve().then(() => email.send(callbackEmail(inquiry, recipient))).catch((error: unknown) => {
+          const code = (error as { code?: string } | null)?.code;
+          console.error('Callback email failed', { inquiryId: inquiry.id, code });
+        }));
+      } : undefined,
       fingerprint: async (req) => {
         if (!env.IP_HASH_SALT) throw new Error('Configure IP_HASH_SALT before accepting enquiries');
         const digest = await crypto.subtle.digest(

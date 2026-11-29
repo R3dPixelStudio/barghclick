@@ -14,8 +14,8 @@ import {
   type OrthographicCamera,
 } from 'three';
 import { useExperience, useExperienceApi } from '@/entities/experience/model/provider';
-import { roomContentIndex, type RoomId } from '@/shared/config/house';
-import { sceneLightAt, roomLighting } from '@/shared/config/lighting';
+import { roomContentIndex, roomIds, type RoomId } from '@/shared/config/house';
+import { sceneLightAt } from '@/shared/config/lighting';
 import {
   plateDimensions,
   scenePlates,
@@ -34,98 +34,138 @@ type Props = {
   onFailure: () => void;
 };
 type Plate = { room: RoomId; texture: Texture; bitmap: ImageBitmap };
+const fadeDuration = 0.42;
+const revealDelays = [0.28, 0, 0.56, 0.84, 1.12];
 
-function usePhotoLayers(room: RoomId, onReady: Props['onReady'], onFailure: Props['onFailure']) {
-  const [layers, setLayers] = useState<Plate[]>([]);
-  const owned = useRef(new Set<Plate>());
-  const retired = useRef(new Set<Plate>());
-  const current = useRef<Plate | null>(null);
-  const expiry = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lifetime = useRef(0);
-  useEffect(() => {
-    const generation = ++lifetime.current;
-    return () => {
-      if (expiry.current) clearTimeout(expiry.current);
-      queueMicrotask(() => {
-        if (generation !== lifetime.current) return;
-        for (const plate of owned.current) {
-          plate.texture.dispose();
-          plate.bitmap.close();
-        }
-        owned.current.clear();
-        retired.current.clear();
-        current.current = null;
-      });
-    };
-  }, []);
-  useLayoutEffect(() => {
-    for (const plate of retired.current) {
-      if (!layers.includes(plate)) {
-        plate.texture.dispose();
-        plate.bitmap.close();
-        owned.current.delete(plate);
-        retired.current.delete(plate);
-      }
-    }
-  }, [layers]);
-  useEffect(() => {
-    const controller = new AbortController();
-    let disposed = false;
-    const small = window.matchMedia('(max-width: 600px)').matches;
-    fetch(`/scenes/${scenePlates[room].file}${small ? '-small' : ''}.webp`, {
-      signal: controller.signal,
-    })
-      .then((response) => {
-        if (!response.ok) throw new Error('Scene image unavailable');
-        return response.blob();
-      })
-      .then((blob) => createImageBitmap(blob, { imageOrientation: 'flipY' }))
-      .then((bitmap) => {
-        if (disposed) {
-          bitmap.close();
-          return;
-        }
-        const texture = new Texture(bitmap);
-        texture.colorSpace = NoColorSpace;
-        texture.flipY = false;
-        texture.needsUpdate = true;
-        const next = { room, texture, bitmap };
-        const previous = current.current;
-        if (expiry.current) clearTimeout(expiry.current);
-        for (const plate of owned.current) {
-          if (plate !== previous) retired.current.add(plate);
-        }
-        owned.current.add(next);
-        current.current = next;
-        setLayers(previous ? [previous, next] : [next]);
-        onReady(room);
-        if (previous)
-          expiry.current = setTimeout(() => {
-            retired.current.add(previous);
-            setLayers((active) => active.filter((plate) => plate !== previous));
-            expiry.current = null;
-          }, 1100);
-      })
-      .catch(() => {
-        if (!disposed && !controller.signal.aborted) onFailure();
-      });
-    return () => {
-      disposed = true;
-      controller.abort();
-    };
-  }, [room, onReady, onFailure]);
-  return layers;
+function disposePlate(plate: Plate) {
+  plate.texture.dispose();
+  plate.bitmap.close();
 }
 
-function PhotoLayer({ plate, leaving, first }: { plate: Plate; leaving: boolean; first: boolean }) {
+function usePhotoLayers(room: RoomId, onReady: Props['onReady'], onFailure: Props['onFailure']) {
+  const { size, gl } = useThree();
+  const still = useExperience((state) => state.reducedMotion || state.motionPaused);
+  const small =
+    plateDimensions(room, size.width, size.height).width *
+      Math.min(window.devicePixelRatio || 1, 1.25) <=
+    960;
+  const [layers, setLayers] = useState<Plate[]>([]);
+  const cache = useRef(new Map<string, Plate>());
+  const shown = useRef<Plate[]>([]);
+  const mounted = useRef<Plate[]>([]);
+  useLayoutEffect(() => {
+    mounted.current = layers;
+  }, [layers]);
+
+  useEffect(
+    () => () => {
+      for (const plate of cache.current.values()) disposePlate(plate);
+      cache.current.clear();
+      shown.current = [];
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    let prefetchTimer: ReturnType<typeof setTimeout>;
+
+    async function load(target: RoomId) {
+      const file = scenePlates[target].file + (small ? '-small' : '');
+      const cached = cache.current.get(file);
+      if (cached) {
+        cache.current.delete(file);
+        cache.current.set(file, cached);
+        return cached;
+      }
+      const response = await fetch(`/scenes/${file}.webp`, { signal });
+      if (!response.ok) throw new Error('Scene image unavailable');
+      const bitmap = await createImageBitmap(await response.blob(), { imageOrientation: 'flipY' });
+      if (signal.aborted) {
+        bitmap.close();
+        signal.throwIfAborted();
+      }
+      const texture = new Texture(bitmap);
+      texture.colorSpace = NoColorSpace;
+      texture.flipY = false;
+      texture.needsUpdate = true;
+      const plate = { room: target, texture, bitmap };
+      cache.current.set(file, plate);
+      for (const [key, candidate] of cache.current) {
+        if (cache.current.size <= 4) break;
+        if (
+          candidate === plate ||
+          shown.current.includes(candidate) ||
+          mounted.current.includes(candidate)
+        )
+          continue;
+        disposePlate(candidate);
+        cache.current.delete(key);
+      }
+      return plate;
+    }
+
+    void load(room)
+      .then((next) => {
+        if (signal.aborted) return;
+        const previous = shown.current.at(-1);
+        if (next !== previous) {
+          gl.initTexture(next.texture);
+          shown.current = previous && !still ? [previous, next] : [next];
+          setLayers(shown.current);
+        }
+        onReady(room);
+
+        // Warm nearby images after the transition so decoding cannot delay the current room.
+        prefetchTimer = setTimeout(async () => {
+          const index = roomIds.indexOf(room);
+          for (const neighbor of [roomIds[index + 1], roomIds[index - 1]]) {
+            if (!neighbor || signal.aborted || document.hidden) continue;
+            await load(neighbor).catch(() => undefined);
+          }
+        }, 650);
+      })
+      .catch(() => {
+        if (!signal.aborted) onFailure();
+      });
+
+    return () => {
+      controller.abort();
+      clearTimeout(prefetchTimer);
+    };
+  }, [room, small, still, gl, onReady, onFailure]);
+
+  function finishTransition(plate: Plate) {
+    if (shown.current.length < 2 || shown.current.at(-1) !== plate) return;
+    shown.current = [plate];
+    setLayers(shown.current);
+  }
+
+  return { layers, finishTransition };
+}
+
+function PhotoLayer({
+  plate,
+  leaving,
+  first,
+  finishTransition,
+}: {
+  plate: Plate;
+  leaving: boolean;
+  first: boolean;
+  finishTransition: (plate: Plate) => void;
+}) {
   const { room, texture } = plate;
   const ref = useRef<ShaderMaterial>(null);
-  const { size, invalidate, gl } = useThree();
+  const { size, invalidate } = useThree();
   const store = useExperienceApi();
   const still = useExperience((s) => s.reducedMotion || s.motionPaused);
   const [hovered, setHovered] = useState(false);
   useCursor(hovered, 'url("/cursor.svg") 5 3, pointer', 'auto');
-  const dimensions = plateDimensions(room, size.width, size.height);
+  const focus = useExperience((s) => s.sceneFocus[room]);
+  const dimensions = plateDimensions(room, size.width, size.height, focus);
+  const wasLeaving = useRef(leaving);
   const pulse = useRef({ x: 0.5, y: 0.5, age: 10 });
   const initialOpacity = useRef(first ? 1 : 0);
   const wasArrived = useRef(store.getState().arrivalComplete);
@@ -143,25 +183,27 @@ function PhotoLayer({ plate, leaving, first }: { plate: Plate; leaving: boolean;
             : (state.roomLightZones[room].map(Number) as [number, number, number])),
         ),
       },
-      uRegions: {
-        value: roomLighting[room]
-          .slice(0, 4)
-          .map((light) => new Vector4(...light.point, ...light.radius)),
-      },
       uGardenRight: { value: earlyArrival.current ? 0 : Number(state.entranceGardenRight) },
       uTelevision: { value: Number(state.televisionOn) },
       uKind: { value: roomContentIndex[room] },
       uTime: { value: 0 },
       uMotion: { value: 0 },
-      uPointScale: { value: gl.getPixelRatio() },
       uOpacity: { value: initialOpacity.current },
-      uFeather: { value: dimensions.mobile ? 0.065 : 0 },
       uClick: { value: new Vector3(0.5, 0.5, 10) },
     };
-  }, [texture, room, store, dimensions.mobile, gl]);
+  }, [texture, room, store]);
   useFrame((_, d) => {
     const u = ref.current?.uniforms;
     if (!u) return;
+    if (wasLeaving.current && !leaving) u.uOpacity.value = 0;
+    wasLeaving.current = leaving;
+    if (leaving) {
+      u.uOpacity.value = 1;
+      return;
+    }
+    if (first || still) u.uOpacity.value = 1;
+    else u.uOpacity.value = Math.min(1, u.uOpacity.value + Math.min(d, 0.05) / fadeDuration);
+    if (!first && u.uOpacity.value === 1) finishTransition(plate);
     const s = store.getState(),
       delta = Math.min(d, 0.06);
     const damp = (a: number, b: number) => (still ? b : MathUtils.damp(a, b, 7, delta));
@@ -173,9 +215,7 @@ function PhotoLayer({ plate, leaving, first }: { plate: Plate; leaving: boolean;
     revealAge.current += delta;
     const reveal = (index: number, value: boolean) =>
       Number(value) *
-      (still || room !== 'entrance' || revealAge.current >= [0.28, 0, 0.56, 0.84, 1.12][index]
-        ? 1
-        : 0);
+      (still || room !== 'entrance' || revealAge.current >= revealDelays[index] ? 1 : 0);
     u.uLights.value.set(
       damp(u.uLights.value.x, reveal(0, s.roomLights[room])),
       damp(u.uLights.value.y, reveal(1, target[0])),
@@ -186,8 +226,6 @@ function PhotoLayer({ plate, leaving, first }: { plate: Plate; leaving: boolean;
     u.uGardenRight.value = damp(u.uGardenRight.value, reveal(4, s.entranceGardenRight));
     u.uTelevision.value = damp(u.uTelevision.value, Number(s.televisionOn));
     u.uMotion.value = still ? 0 : 1;
-    u.uPointScale.value = gl.getPixelRatio();
-    u.uOpacity.value = damp(u.uOpacity.value, leaving ? 0 : 1);
     if (!still) {
       u.uTime.value += delta;
       pulse.current.age += delta;
@@ -196,7 +234,11 @@ function PhotoLayer({ plate, leaving, first }: { plate: Plate; leaving: boolean;
   });
   return (
     <mesh
-      position={[0, (size.height / 2 - dimensions.centerY) / 100, leaving ? -1.1 : -1]}
+      position={[
+        (dimensions.centerX - size.width / 2) / 100,
+        (size.height / 2 - dimensions.centerY) / 100,
+        leaving ? -1.1 : -1,
+      ]}
       renderOrder={leaving ? 0 : 1}
       onPointerOver={() => {
         if (!leaving) setHovered(false);
@@ -240,6 +282,7 @@ function PhotoTarget({
   height,
   imageWidth,
   imageHeight,
+  offsetX = 0,
   offsetY = 0,
   onClick,
 }: {
@@ -248,12 +291,17 @@ function PhotoTarget({
   height: number;
   imageWidth: number;
   imageHeight: number;
+  offsetX?: number;
   offsetY?: number;
   onClick: () => void;
 }) {
   return (
     <mesh
-      position={[(point[0] - 0.5) * imageWidth, (0.5 - point[1]) * imageHeight + offsetY, 0.08]}
+      position={[
+        (point[0] - 0.5) * imageWidth + offsetX,
+        (0.5 - point[1]) * imageHeight + offsetY,
+        0.08,
+      ]}
       onClick={(event) => {
         event.stopPropagation();
         if (event.delta < 8) onClick();
@@ -265,18 +313,21 @@ function PhotoTarget({
   );
 }
 function SurfaceProjector({
+  offsetX,
   room,
   imageWidth,
   imageHeight,
   surface,
 }: {
   room: RoomId;
+  offsetX: number;
   imageWidth: number;
   imageHeight: number;
   surface: RefObject<HTMLDivElement | null>;
 }) {
   const { camera, size } = useThree();
   const projected = useMemo(() => televisionCorners.map(() => new Vector3()), []);
+  const previousTransform = useRef('');
   useFrame(() => {
     const element = surface.current;
     if (!element || room !== 'work') return;
@@ -284,7 +335,7 @@ function SurfaceProjector({
     for (let i = 0; i < 4; i++) {
       const uv = televisionCorners[i];
       projected[i]
-        .set((uv[0] - 0.5) * imageWidth, (0.5 - uv[1]) * imageHeight, 0.02)
+        .set((uv[0] - 0.5) * imageWidth + offsetX, (0.5 - uv[1]) * imageHeight, 0.02)
         .project(camera);
       projected[i].set(
         ((projected[i].x + 1) * size.width) / 2,
@@ -303,14 +354,19 @@ function SurfaceProjector({
     if (Math.abs(den) < 0.00001) return;
     const g = (dx3 * dy2 - dx2 * dy3) / den,
       h = (dx1 * dy3 - dx3 * dy1) / den;
-    element.style.transform = `matrix3d(${(p1.x - p0.x + g * p1.x) / 880},${(p1.y - p0.y + g * p1.y) / 880},0,${g / 880},${(p3.x - p0.x + h * p3.x) / 470},${(p3.y - p0.y + h * p3.y) / 470},0,${h / 470},0,0,1,0,${p0.x},${p0.y},0,1)`;
-    element.dataset.projected = 'true';
+    const transform = `matrix3d(${(p1.x - p0.x + g * p1.x) / 880},${(p1.y - p0.y + g * p1.y) / 880},0,${g / 880},${(p3.x - p0.x + h * p3.x) / 470},${(p3.y - p0.y + h * p3.y) / 470},0,${h / 470},0,0,1,0,${p0.x},${p0.y},0,1)`;
+    if (transform !== previousTransform.current || element.dataset.projected !== 'true') {
+      element.style.transform = transform;
+      element.dataset.projected = 'true';
+      previousTransform.current = transform;
+    }
   });
   return null;
 }
 
 function CameraRig() {
-  const { camera, pointer } = useThree();
+  const { camera, pointer, size } = useThree();
+  const portrait = size.width / size.height < 0.85;
   const room = useExperience((s) => s.room);
   const age = useRef(10);
   const previousRoom = useRef(room);
@@ -322,17 +378,20 @@ function CameraRig() {
     }
     age.current += Math.min(d, 0.06);
     const lens = camera as OrthographicCamera;
-    lens.zoom =
-      still || room === 'journal' || room === 'project'
+    const zoom =
+      still || portrait || room === 'journal' || room === 'project'
         ? 100
         : 100 * (1 + 0.024 * Math.exp(-age.current * 4));
-    lens.updateProjectionMatrix();
+    if (lens.zoom !== zoom) {
+      lens.zoom = zoom;
+      lens.updateProjectionMatrix();
+    }
     camera.position.x =
-      still || room === 'journal' || room === 'project'
+      still || portrait || room === 'journal' || room === 'project'
         ? 0
         : MathUtils.damp(camera.position.x, pointer.x * 0.012, 5, Math.min(d, 0.06));
     camera.position.y =
-      still || room === 'journal' || room === 'project'
+      still || portrait || room === 'journal' || room === 'project'
         ? 0
         : MathUtils.damp(camera.position.y, pointer.y * 0.008, 5, Math.min(d, 0.06));
     camera.updateMatrixWorld();
@@ -345,8 +404,9 @@ function Scene(props: Props) {
   const { size, gl, invalidate } = useThree();
   const store = useExperienceApi();
   const [visible, setVisible] = useState(true);
-  const layers = usePhotoLayers(room, props.onReady, props.onFailure);
-  const image = plateDimensions(room, size.width, size.height);
+  const { layers, finishTransition } = usePhotoLayers(room, props.onReady, props.onFailure);
+  const focus = useExperience((s) => s.sceneFocus[room]);
+  const image = plateDimensions(room, size.width, size.height, focus);
   const width = image.width / 100,
     height = image.height / 100;
   useEffect(() => {
@@ -379,6 +439,7 @@ function Scene(props: Props) {
     <>
       <CameraRig />
       <SurfaceProjector
+        offsetX={(image.centerX - size.width / 2) / 100}
         room={room}
         imageWidth={width}
         imageHeight={height}
@@ -390,11 +451,13 @@ function Scene(props: Props) {
           plate={plate}
           leaving={index < layers.length - 1}
           first={layers.length === 1}
+          finishTransition={finishTransition}
         />
       ))}
       {room === 'project' && (
         <PhotoTarget
           point={projectPenAnchor}
+          offsetX={(image.centerX - size.width / 2) / 100}
           width={0.11}
           height={0.055}
           imageWidth={width}
@@ -405,6 +468,7 @@ function Scene(props: Props) {
       {room === 'journal' && (
         <PhotoTarget
           point={journalAnchor}
+          offsetX={(image.centerX - size.width / 2) / 100}
           offsetY={(size.height / 2 - image.centerY) / 100}
           width={0.21}
           height={0.1}
@@ -417,7 +481,9 @@ function Scene(props: Props) {
   );
 }
 export default function HybridCanvas(props: Props) {
-  const [dpr, setDpr] = useState(1.25);
+  const [dpr, setDpr] = useState<[number, number]>(() =>
+    window.matchMedia('(pointer: coarse)').matches ? [1, 1] : [1, 1.15],
+  );
   return (
     <Canvas
       className="live-house-canvas hybrid-canvas"
@@ -429,9 +495,9 @@ export default function HybridCanvas(props: Props) {
       fallback={<div />}
     >
       <PerformanceMonitor
-        onDecline={() => setDpr(1)}
+        onDecline={() => setDpr([1, 1])}
         flipflops={1}
-        onFallback={() => setDpr(1)}
+        onFallback={() => setDpr([1, 1])}
         bounds={() => [20, 45]}
       />
       <Scene {...props} />

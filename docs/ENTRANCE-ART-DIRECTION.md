@@ -12,4 +12,4 @@ One continuous shot of approximately six seconds, from behind an electrician wea
 
 Keep the action inside the central mobile crop. Export a silent, compressed H.264 MP4 with a fast-start header. Keep the visible skip button. No dialogue or extended logo sting.
 
-Set the public build variable `NEXT_PUBLIC_ENTRANCE_FILM_URL` to the approved media URL once the film exists, then rebuild. Leaving it empty opens the live 3D entrance with all rooms illuminated and no missing-video request. Review the actual film on iOS and Android before release.
+The current entrance opens directly on the interactive villa.

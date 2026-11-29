@@ -78,5 +78,6 @@ export type Services = {
   authenticate: (request: Request) => Promise<{ email: string; local: boolean } | null>;
   fingerprint: (request: Request) => Promise<string>;
   siteOrigin?: string;
+  notifyInquiry?: (inquiry: Inquiry) => void;
   ai?: { key?: string; fetch?: typeof fetch };
 };
