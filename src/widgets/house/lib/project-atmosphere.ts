@@ -56,31 +56,6 @@ vec3 projectRelight(vec2 p,vec3 original){
   return mix(color,vec3(.14,.15,.15),emitter*warmth);
 }
 vec3 projectAtmosphereColor(vec2 p,vec3 color){
-  // Smoke rises from the coals in front of the lid and widens as it disperses.
-  float height=(.515-p.y)/.27;
-  if(height>0.&&height<1.){
-    float center=.871+height*.026+sin(uTime*.48-height*5.)*(.004+height*.009);
-    float width=.011+height*.034;
-    float plume=exp(-pow((p.x-center)/width,2.)*2.);
-    vec2 drift=vec2(p.x*95.+sin(height*7.-uTime*.6),p.y*60.+uTime*.65);
-    float noise=atmosphereNoise(drift)*.65+atmosphereNoise(drift*2.3+7.)*.35;
-    float fade=smoothstep(0.,.12,height)*(1.-smoothstep(.60,1.,height));
-    float smoke=plume*fade*smoothstep(.22,.72,noise)*.25*uMotion;
-    color=mix(color,vec3(.66,.69,.72),smoke);
-  }
-  // Small flames remain inside the coal bed and never depend on light switches.
-  if(p.x>.840&&p.x<.920&&p.y>.50&&p.y<.536) for(int i=0;i<3;i++){
-    float seed=float(i);
-    float x=.848+seed*.031;
-    float base=.518+seed*.004;
-    float h=(base-p.y)/(.008+.003*sin(uTime*3.4+seed));
-    float center=x+sin(h*4.-uTime*5.+seed)*.0015;
-    float flame=exp(-pow((p.x-center)/max(.0007,.0025*(1.-h)),2.)*2.)
-      *smoothstep(0.,.15,h)*(1.-smoothstep(.45,1.,h));
-    color+=vec3(.47,.18,.025)*flame*uMotion;
-  }
-  float ember=ellipse(p,vec2(.881,.525),vec2(.055,.008));
-  color+=vec3(.035,.009,.001)*ember*(.5+.5*sin(uTime*3.7))*uMotion;
   float sky=region(p,vec4(.69,.07,.96,.225),.012);
   if(sky>.001){
     for(int i=0;i<3;i++){

@@ -1,8 +1,8 @@
-export const roomIds = ['entrance', 'work', 'wellness', 'journal', 'project'] as const;
+export const roomIds = ['entrance', 'wellness', 'work', 'journal', 'project'] as const;
 export type RoomId = (typeof roomIds)[number];
 export const roomNames = {
-  fa: ['ورود', 'پروژه‌ها', 'آرامش', 'یادداشت‌ها', 'همکاری'],
-  en: ['Arrival', 'Our work', 'Wellness', 'Journal', 'Your project'],
+  fa: ['ورود', 'آرامش', 'پروژه‌ها', 'یادداشت‌ها', 'همکاری'],
+  en: ['Arrival', 'Wellness', 'Our work', 'Journal', 'Your project'],
 };
 export const roomCopy = {
   fa: [

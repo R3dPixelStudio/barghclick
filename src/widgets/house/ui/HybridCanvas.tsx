@@ -171,8 +171,7 @@ function PhotoLayer({
   const still = useExperience((s) => s.reducedMotion || s.motionPaused);
   const [hovered, setHovered] = useState(false);
   useCursor(hovered, 'url("/cursor.svg") 5 3, pointer', 'auto');
-  const focus = useExperience((s) => s.sceneFocus[room]);
-  const dimensions = plateDimensions(room, size.width, size.height, focus);
+  const dimensions = plateDimensions(room, size.width, size.height);
   const wasLeaving = useRef(leaving);
   const pulse = useRef({ x: 0.5, y: 0.5, age: 10 });
   const initialOpacity = useRef(first ? 1 : 0);
@@ -415,8 +414,7 @@ function Scene(props: Props) {
   const store = useExperienceApi();
   const [visible, setVisible] = useState(true);
   const { layers, finishTransition } = usePhotoLayers(room, props.onReady, props.onFailure);
-  const focus = useExperience((s) => s.sceneFocus[room]);
-  const image = plateDimensions(room, size.width, size.height, focus);
+  const image = plateDimensions(room, size.width, size.height);
   const width = image.width / 100,
     height = image.height / 100;
   const offsetX = (image.centerX - size.width / 2) / 100;

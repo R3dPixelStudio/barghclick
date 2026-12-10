@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { conceptGallery } from '../../src/shared/config/showcase';
+import { featuredPortfolio } from '../../src/shared/config/showcase';
 
 test('expanded films use inline native controls and pause on collapse', async ({ page }) => {
   await page.addInitScript(() => {
@@ -15,10 +15,10 @@ test('expanded films use inline native controls and pause on collapse', async ({
     route.fulfill({
       json: [
         {
-          ...conceptGallery[0],
+          ...featuredPortfolio[0],
           kind: 'video',
           src: '/test-film.mp4',
-          poster: conceptGallery[0].src,
+          poster: featuredPortfolio[0].src,
         },
       ],
     }),

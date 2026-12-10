@@ -11,8 +11,6 @@ export type ExperienceState = {
   composition: ReturnType<typeof compositionFor>;
   powered: boolean;
   room: RoomId;
-  sceneFocus: Partial<Record<RoomId, number>>;
-  setSceneFocus: (room: RoomId, focus: number) => void;
   arrivalComplete: boolean;
   entranceGardenRight: boolean;
   illuminateArrival: () => void;
@@ -62,11 +60,6 @@ export function createExperienceStore(locale: Locale) {
     composition: compositionFor(locale),
     powered: true,
     room: 'entrance',
-    sceneFocus: {},
-    setSceneFocus: (room, focus) =>
-      set((s) =>
-        s.sceneFocus[room] === focus ? s : { sceneFocus: { ...s.sceneFocus, [room]: focus } },
-      ),
     arrivalComplete: false,
     entranceGardenRight: false,
     illuminateArrival: () =>

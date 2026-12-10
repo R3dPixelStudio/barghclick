@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useExperience } from '@/entities/experience/model/provider';
-import { conceptGallery, showcase, type GalleryItem } from '@/shared/config/showcase';
+import { featuredPortfolio, showcase, type GalleryItem } from '@/shared/config/showcase';
 import type { Locale } from '@/shared/config/locale';
 import { hasCaseStudy, caseStudyPath } from '@/shared/config/case-study';
 
@@ -63,6 +63,7 @@ function WorkMedia({
       height={900}
       loading={active ? 'eager' : 'lazy'}
       draggable={false}
+      style={{ objectFit: item.fit }}
     />
   ) : (
     <div className="gallery-video-cover">
@@ -79,7 +80,7 @@ export function WorkGallery({ locale }: { locale: Locale }) {
   const powered = useExperience((s) => s.televisionOn);
   const paused = useExperience((s) => s.motionPaused);
   const reduced = useExperience((s) => s.reducedMotion);
-  const [items, setItems] = useState<GalleryItem[]>(conceptGallery);
+  const [items, setItems] = useState<GalleryItem[]>(featuredPortfolio);
   const selected = useExperience((s) => s.galleryIndex);
   const setSelected = useExperience((s) => s.setGalleryIndex);
   const setCount = useExperience((s) => s.setGalleryCount);
@@ -96,6 +97,7 @@ export function WorkGallery({ locale }: { locale: Locale }) {
   const copy = showcase[locale];
   const fa = locale === 'fa';
   const current = items[selected] ?? items[0];
+  const instagramUrl = featuredPortfolio.find(({ id }) => id === current.id)?.instagramUrl;
   useEffect(() => setCount(items.length), [items.length, setCount]);
   const choose = useCallback(
     (index: number) => {
@@ -138,12 +140,13 @@ export function WorkGallery({ locale }: { locale: Locale }) {
       })
       .then((published: GalleryItem[]) => {
         if (!controller.signal.aborted && published.length) {
-          setItems(published);
+          const publishedIds = new Set(published.map(({ id }) => id));
+          setItems([...featuredPortfolio.filter(({ id }) => !publishedIds.has(id)), ...published]);
           setExpanded(false);
         }
       })
       .catch(() => {
-        /* The labeled concept gallery remains usable if content is unavailable. */
+        /* Keep the featured work available if the content API is unavailable. */
       });
     return () => controller.abort();
   }, []);
@@ -248,6 +251,16 @@ export function WorkGallery({ locale }: { locale: Locale }) {
         <div aria-live="polite" aria-atomic="true">
           <span className="eyebrow">{fa ? current.categoryFa : current.categoryEn}</span>
           <h3 id="work-caption-title">{fa ? current.titleFa : current.titleEn}</h3>
+          {instagramUrl && (
+            <a
+              className="gallery-instagram"
+              href={instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {fa ? 'اینستاگرام کافه' : 'Café Instagram'} <span aria-hidden="true">↗</span>
+            </a>
+          )}
           <p>
             {current.location}
             {current.year ? ` / ${current.year}` : ''}
@@ -264,17 +277,21 @@ export function WorkGallery({ locale }: { locale: Locale }) {
               <span aria-hidden="true">−</span>
             </button>
           )}
-          <span className="gallery-position" dir="ltr">
-            {String(selected + 1).padStart(2, '0')}
-            <i />
-            {String(items.length).padStart(2, '0')}
-          </span>
-          <button type="button" aria-label={copy.previous} onClick={() => choose(selected - 1)}>
-            <span aria-hidden="true">{fa ? '→' : '←'}</span>
-          </button>
-          <button type="button" aria-label={copy.next} onClick={() => choose(selected + 1)}>
-            <span aria-hidden="true">{fa ? '←' : '→'}</span>
-          </button>
+          {items.length > 1 && (
+            <>
+              <span className="gallery-position" dir="ltr">
+                {String(selected + 1).padStart(2, '0')}
+                <i />
+                {String(items.length).padStart(2, '0')}
+              </span>
+              <button type="button" aria-label={copy.previous} onClick={() => choose(selected - 1)}>
+                <span aria-hidden="true">{fa ? '→' : '←'}</span>
+              </button>
+              <button type="button" aria-label={copy.next} onClick={() => choose(selected + 1)}>
+                <span aria-hidden="true">{fa ? '←' : '→'}</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
       <section

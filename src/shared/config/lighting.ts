@@ -83,7 +83,7 @@ export const roomLighting: Record<RoomId, readonly LightSource[]> = {
     light('نور طاقچه', 'Shelf light', [0.11, 0.42], [0.07, 0.09]),
     light('داخل ویلا', 'Villa interior', [0.25, 0.39], [0.05, 0.22]),
     light('اتاق باغ', 'Garden room', [0.63, 0.415], [0.03, 0.05]),
-    light('نور باربیکیو', 'Barbecue light', [0.86, 0.64], [0.14, 0.13]),
+    light('نور کابینت', 'Sideboard light', [0.86, 0.64], [0.14, 0.13]),
   ],
   journal: [
     light('نور تابلو', 'Artwork light', [0.16, 0.06], [0.13, 0.23]),
