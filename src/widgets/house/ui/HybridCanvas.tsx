@@ -36,6 +36,16 @@ type Props = {
 type Plate = { room: RoomId; texture: Texture; bitmap: ImageBitmap };
 const fadeDuration = 0.42;
 const revealDelays = [0.28, 0, 0.56, 0.84, 1.12];
+const mobilePixelBudget = 2_400_000;
+
+function sceneDpr(width: number, height: number, limited = false) {
+  const nativeDpr = window.devicePixelRatio || 1;
+  const mobile = width / height < 0.85 || window.matchMedia('(pointer: coarse)').matches;
+  if (!mobile) return Math.min(nativeDpr, limited ? 1 : 1.15);
+
+  const budgetDpr = Math.sqrt(mobilePixelBudget / Math.max(1, width * height));
+  return Math.min(nativeDpr, limited ? 1.75 : 2.5, budgetDpr);
+}
 
 function disposePlate(plate: Plate) {
   plate.texture.dispose();
@@ -46,9 +56,7 @@ function usePhotoLayers(room: RoomId, onReady: Props['onReady'], onFailure: Prop
   const { size, gl } = useThree();
   const still = useExperience((state) => state.reducedMotion || state.motionPaused);
   const small =
-    plateDimensions(room, size.width, size.height).width *
-      Math.min(window.devicePixelRatio || 1, 1.25) <=
-    960;
+    plateDimensions(room, size.width, size.height).width * sceneDpr(size.width, size.height) <= 960;
   const [layers, setLayers] = useState<Plate[]>([]);
   const cache = useRef(new Map<string, Plate>());
   const shown = useRef<Plate[]>([]);
@@ -487,9 +495,24 @@ function Scene(props: Props) {
   );
 }
 export default function HybridCanvas(props: Props) {
-  const [dpr, setDpr] = useState<[number, number]>(() =>
-    window.matchMedia('(pointer: coarse)').matches ? [1, 1] : [1, 1.15],
-  );
+  const limited = useRef(false);
+  const [dpr, setDpr] = useState(() => sceneDpr(window.innerWidth, window.innerHeight));
+
+  useEffect(() => {
+    function resize() {
+      setDpr(sceneDpr(window.innerWidth, window.innerHeight, limited.current));
+    }
+
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, []);
+
+  function reduceResolution() {
+    if (limited.current) return;
+    limited.current = true;
+    setDpr(sceneDpr(window.innerWidth, window.innerHeight, true));
+  }
+
   return (
     <Canvas
       className="live-house-canvas hybrid-canvas"
@@ -501,9 +524,9 @@ export default function HybridCanvas(props: Props) {
       fallback={<div />}
     >
       <PerformanceMonitor
-        onDecline={() => setDpr([1, 1])}
+        onDecline={reduceResolution}
         flipflops={1}
-        onFallback={() => setDpr([1, 1])}
+        onFallback={reduceResolution}
         bounds={() => [20, 45]}
       />
       <Scene {...props} />
