@@ -2,12 +2,13 @@ import type { RoomId } from './house';
 
 export type PhotoPoint = readonly [number, number];
 export const plateAspect = 1672 / 941;
-export const scenePlates: Record<RoomId, { file: string; mobileFocus: number }> = {
-  entrance: { file: 'villa-rain-v2', mobileFocus: 0.5 },
-  work: { file: 'lounge-aquarium-v1', mobileFocus: 0.435 },
-  project: { file: 'project-garden-v2', mobileFocus: 0.48 },
-  journal: { file: 'journal-balcony-v2', mobileFocus: 0.5 },
-  wellness: { file: 'wellness', mobileFocus: 0.5 },
+export const portraitVisibleSpan = 0.85;
+export const scenePlates: Record<RoomId, { file: string }> = {
+  entrance: { file: 'villa-rain-v2' },
+  work: { file: 'lounge-aquarium-v1' },
+  project: { file: 'project-garden-v2' },
+  journal: { file: 'journal-balcony-v2' },
+  wellness: { file: 'wellness' },
 };
 export const cabinetAnchor: PhotoPoint = [0.525, 0.49];
 export const projectPenAnchor: PhotoPoint = [0.438, 0.807];
@@ -19,24 +20,27 @@ export const televisionCorners: readonly PhotoPoint[] = [
   [0.223, 0.608],
 ];
 
-export function plateDimensions(room: RoomId, width: number, height: number) {
-  const mobile = width / height < 0.85;
-  const imageWidth = Math.max(width, height * plateAspect);
-  const halfVisible = width / (2 * imageWidth);
-  const center = mobile
-    ? Math.max(halfVisible, Math.min(1 - halfVisible, scenePlates[room].mobileFocus))
-    : 0.5;
+export function usesFramedScene(width: number, height: number) {
+  return width <= 1024 || width / height < 0.85;
+}
+
+export function plateDimensions(width: number, height: number) {
+  const widthAtFullHeight = height * plateAspect;
+  const framed = usesFramedScene(width, height);
+  const portrait = framed && height > width;
+  const imageWidth = framed
+    ? Math.min(portrait ? width / portraitVisibleSpan : width, widthAtFullHeight)
+    : Math.max(width, widthAtFullHeight);
   return {
     width: imageWidth,
     height: imageWidth / plateAspect,
-    mobile,
-    centerX: width / 2 + (0.5 - center) * imageWidth,
+    centerX: width / 2,
     centerY: height / 2,
   };
 }
 
-export function photoPointToPixels(point: PhotoPoint, room: RoomId, width: number, height: number) {
-  const image = plateDimensions(room, width, height);
+export function photoPointToPixels(point: PhotoPoint, width: number, height: number) {
+  const image = plateDimensions(width, height);
   return {
     x: image.centerX + (point[0] - 0.5) * image.width,
     y: image.centerY + (point[1] - 0.5) * image.height,

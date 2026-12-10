@@ -20,7 +20,6 @@ import {
   type RoomId,
 } from '@/shared/config/house';
 import { arrivalPlaceholder } from '@/shared/config/arrival-placeholder';
-import { roomLighting, type LightIndex } from '@/shared/config/lighting';
 import { site } from '@/shared/config/site';
 import { LocaleSwitch } from '@/features/locale/ui/LocaleSwitch';
 import type { Locale } from '@/shared/config/locale';
@@ -29,6 +28,7 @@ import {
   projectPenAnchor,
   photoPointToPixels,
   plateAspect,
+  portraitVisibleSpan,
   plateDimensions,
   scenePlates,
 } from '@/shared/config/scene-plates';
@@ -77,7 +77,6 @@ function SceneCue({
         room === 'journal'
           ? [journalAnchor[0], journalAnchor[1] - 0.105]
           : [projectPenAnchor[0], projectPenAnchor[1] - 0.02],
-        room,
         width,
         height,
       );
@@ -129,7 +128,6 @@ export function HouseExperience({
   const lights = useExperience((s) => s.roomLights);
   const tv = useExperience((s) => s.televisionOn);
   const arrived = useExperience((s) => s.arrivalComplete);
-  const gardenRight = useExperience((s) => s.entranceGardenRight);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const zones = useExperience((s) => s.roomLightZones[s.room]);
   const reduced = useExperience((s) => s.reducedMotion);
@@ -144,17 +142,12 @@ export function HouseExperience({
   const navigated = useRef(false);
   const televisionSurface = useRef<HTMLDivElement>(null);
   const index = roomIds.indexOf(room);
+  const previousRoom = roomIds[index - 1];
+  const nextRoom = roomIds[index + 1];
   const displayedRoom = failed ? room : (photoRoom ?? room);
   const copy = roomCopy[locale][roomContentIndex[displayedRoom]];
   const t = (a: string, b: string) => (fa ? a : b);
-  const image = viewport.width ? plateDimensions(room, viewport.width, viewport.height) : null;
-  const compact = !!image && (viewport.width <= 1024 || image.mobile);
-  const offscreenLights = image
-    ? roomLighting[room].flatMap(({ point }, index) => {
-        const x = image.centerX + (point[0] - 0.5) * image.width;
-        return x < 12 || x > viewport.width - 12 ? [index as LightIndex] : [];
-      })
-    : [];
+  const image = viewport.width ? plateDimensions(viewport.width, viewport.height) : null;
 
   useEffect(() => {
     const host = sceneHost.current;
@@ -252,7 +245,6 @@ export function HouseExperience({
     setPhotoRoom(loaded);
   }, []);
   const activePanel = visiblePanel ?? panel;
-  const workInDialog = compact || failed || activePanel === 'work';
   const workLabel = t('تماشای پروژه‌ها', 'Discover our work');
   const fallbackFile =
     room === 'entrance' && !(failed && arrived) ? 'villa-arrival-off-v1' : scenePlates[room].file;
@@ -271,7 +263,7 @@ export function HouseExperience({
       style={
         {
           '--photo-aspect': plateAspect,
-          '--initial-focus': scenePlates[room].mobileFocus,
+          '--portrait-visible-span': portraitVisibleSpan,
           ...(image && {
             '--photo-width': `${image.width}px`,
             '--photo-height': `${image.height}px`,
@@ -293,7 +285,7 @@ export function HouseExperience({
           <img
             src={`/scenes/${fallbackFile}.webp`}
             srcSet={`/scenes/${fallbackFile}-small.webp 960w, /scenes/${fallbackFile}.webp 1672w`}
-            sizes="max(100vw, 177.6833svh)"
+            sizes="(max-width: 1024px) 100vw, (aspect-ratio < 0.85) 100vw, max(100vw, 177.6833svh)"
             alt=""
             fetchPriority="high"
             loading="eager"
@@ -315,28 +307,19 @@ export function HouseExperience({
         </div>
       )}
       {!failed && room === 'work' && (
-        <div
-          ref={televisionSurface}
-          className="television-projection"
-          data-screen-on={tv && !workInDialog}
-        >
-          <div
-            className="television-screen"
-            data-powered={tv}
-            hidden={!tv || workInDialog}
-            inert={!tv || workInDialog}
-          >
-            {!workInDialog && gallery}
+        <div ref={televisionSurface} className="television-projection" data-screen-on={tv}>
+          <div className="television-screen" data-powered={tv} hidden={!tv} inert={!tv}>
+            {gallery}
           </div>
           <button
             className="tv-scene-toggle"
             type="button"
             role="switch"
             aria-label={t('روشن کردن تلویزیون', 'Screen power')}
-            aria-checked={workInDialog ? panel === 'work' : tv}
-            onClick={() => (workInDialog ? setPanel('work') : store.getState().toggleTelevision())}
+            aria-checked={tv}
+            onClick={() => store.getState().toggleTelevision()}
           >
-            {(!tv || workInDialog) && (
+            {!tv && (
               <>
                 <span className="screen-standby" aria-hidden="true" />
                 <span>{workLabel}</span>
@@ -426,26 +409,6 @@ export function HouseExperience({
           {workLabel}
         </button>
       )}
-      {!failed && (room !== 'entrance' || arrived) && offscreenLights.length > 0 && (
-        <div className="offscreen-lights" role="group" aria-label={t('چراغ‌ها', 'Lights')}>
-          {offscreenLights.map((index) => {
-            const label = roomLighting[room][index].label[locale];
-            const on = index === 0 ? lights[room] : index === 4 ? gardenRight : zones[index - 1];
-            return (
-              <button
-                key={index}
-                type="button"
-                aria-label={label}
-                aria-pressed={on}
-                title={label}
-                onClick={() => store.getState().toggleSceneLight(room, index)}
-              >
-                <span aria-hidden="true" />
-              </button>
-            );
-          })}
-        </div>
-      )}
       <a
         className="contact-shortcut"
         href={site.phoneHref}
@@ -468,10 +431,21 @@ export function HouseExperience({
       <footer className="house-navigation">
         <button
           type="button"
-          disabled={index === 0}
-          onClick={() => navigate(roomIds[index - 1])}
+          disabled={!previousRoom}
+          onClick={() => navigate(previousRoom)}
           aria-label={t('اتاق قبلی', 'Previous room')}
         >
+          {previousRoom && (
+            <span
+              className="room-nav-photo"
+              aria-hidden="true"
+              style={
+                {
+                  '--room-preview': `url(/scenes/${scenePlates[previousRoom].file}-small.webp)`,
+                } as CSSProperties
+              }
+            />
+          )}
           <span aria-hidden="true">{fa ? '→' : '←'}</span>
           <span className="room-nav-label">{t('فضای قبلی', 'Previous')}</span>
         </button>
@@ -483,10 +457,21 @@ export function HouseExperience({
         </div>
         <button
           type="button"
-          disabled={index === roomIds.length - 1}
-          onClick={() => navigate(roomIds[index + 1])}
+          disabled={!nextRoom}
+          onClick={() => navigate(nextRoom)}
           aria-label={t('اتاق بعدی', 'Next room')}
         >
+          {nextRoom && (
+            <span
+              className="room-nav-photo"
+              aria-hidden="true"
+              style={
+                {
+                  '--room-preview': `url(/scenes/${scenePlates[nextRoom].file}-small.webp)`,
+                } as CSSProperties
+              }
+            />
+          )}
           <span className="room-nav-label">{t('فضای بعدی', 'Next')}</span>
           <span aria-hidden="true">{fa ? '←' : '→'}</span>
         </button>
@@ -549,7 +534,7 @@ export function HouseExperience({
         <div className="panel-body" hidden={activePanel !== 'journal'}>
           {journal}
         </div>
-        {activePanel === 'work' && <div className="panel-body">{gallery}</div>}
+        {failed && activePanel === 'work' && <div className="panel-body">{gallery}</div>}
       </dialog>
     </div>
   );

@@ -48,7 +48,7 @@ test('tablet opens the full-screen project dialog and retains brief choices', as
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/en/#project');
   await expect(page.locator('.house-tour')).toHaveAttribute('data-photo-room', 'project');
-  const p = photoPointToPixels(projectPenAnchor, 'project', 1440, 960);
+  const p = photoPointToPixels(projectPenAnchor, 1440, 960);
   await page.mouse.click(p.x, p.y);
   const dialog = page.locator('.house-dialog');
   await expect(dialog).toBeVisible();

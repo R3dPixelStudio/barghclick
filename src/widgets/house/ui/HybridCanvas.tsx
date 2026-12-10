@@ -23,6 +23,7 @@ import {
   projectPenAnchor,
   journalAnchor,
   televisionCorners,
+  usesFramedScene,
 } from '@/shared/config/scene-plates';
 import { plateFragment, plateVertex } from '../lib/relighting';
 
@@ -56,7 +57,7 @@ function usePhotoLayers(room: RoomId, onReady: Props['onReady'], onFailure: Prop
   const { size, gl } = useThree();
   const still = useExperience((state) => state.reducedMotion || state.motionPaused);
   const small =
-    plateDimensions(room, size.width, size.height).width * sceneDpr(size.width, size.height) <= 960;
+    plateDimensions(size.width, size.height).width * sceneDpr(size.width, size.height) <= 960;
   const [layers, setLayers] = useState<Plate[]>([]);
   const cache = useRef(new Map<string, Plate>());
   const shown = useRef<Plate[]>([]);
@@ -171,7 +172,7 @@ function PhotoLayer({
   const still = useExperience((s) => s.reducedMotion || s.motionPaused);
   const [hovered, setHovered] = useState(false);
   useCursor(hovered, 'url("/cursor.svg") 5 3, pointer', 'auto');
-  const dimensions = plateDimensions(room, size.width, size.height);
+  const dimensions = plateDimensions(size.width, size.height);
   const wasLeaving = useRef(leaving);
   const pulse = useRef({ x: 0.5, y: 0.5, age: 10 });
   const initialOpacity = useRef(first ? 1 : 0);
@@ -375,7 +376,7 @@ function SurfaceProjector({
 
 function CameraRig() {
   const { camera, pointer, size } = useThree();
-  const portrait = size.width / size.height < 0.85;
+  const framed = usesFramedScene(size.width, size.height);
   const room = useExperience((s) => s.room);
   const age = useRef(10);
   const previousRoom = useRef(room);
@@ -388,7 +389,7 @@ function CameraRig() {
     age.current += Math.min(d, 0.06);
     const lens = camera as OrthographicCamera;
     const zoom =
-      still || portrait || room === 'journal' || room === 'project'
+      still || framed || room === 'journal' || room === 'project'
         ? 100
         : 100 * (1 + 0.024 * Math.exp(-age.current * 4));
     if (lens.zoom !== zoom) {
@@ -396,11 +397,11 @@ function CameraRig() {
       lens.updateProjectionMatrix();
     }
     camera.position.x =
-      still || portrait || room === 'journal' || room === 'project'
+      still || framed || room === 'journal' || room === 'project'
         ? 0
         : MathUtils.damp(camera.position.x, pointer.x * 0.012, 5, Math.min(d, 0.06));
     camera.position.y =
-      still || portrait || room === 'journal' || room === 'project'
+      still || framed || room === 'journal' || room === 'project'
         ? 0
         : MathUtils.damp(camera.position.y, pointer.y * 0.008, 5, Math.min(d, 0.06));
     camera.updateMatrixWorld();
@@ -414,7 +415,7 @@ function Scene(props: Props) {
   const store = useExperienceApi();
   const [visible, setVisible] = useState(true);
   const { layers, finishTransition } = usePhotoLayers(room, props.onReady, props.onFailure);
-  const image = plateDimensions(room, size.width, size.height);
+  const image = plateDimensions(size.width, size.height);
   const width = image.width / 100,
     height = image.height / 100;
   const offsetX = (image.centerX - size.width / 2) / 100;

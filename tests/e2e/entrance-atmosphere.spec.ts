@@ -101,7 +101,7 @@ test('all three interior areas toggle the same circuit without changing other li
   for (const {
     bounds: [x0, y0, x1, y1],
   } of entranceInteriorParts) {
-    const point = photoPointToPixels([(x0 + x1) / 2, (y0 + y1) / 2], 'entrance', 1600, 900);
+    const point = photoPointToPixels([(x0 + x1) / 2, (y0 + y1) / 2], 1600, 900);
     await page.mouse.click(point.x, point.y);
     await expect(interior).toHaveAttribute('aria-checked', 'false');
     for (const name of ['Facade', 'Landscape', 'Entrance'])

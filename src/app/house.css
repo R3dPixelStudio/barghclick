@@ -1966,39 +1966,6 @@ html[lang="fa"] .room-copy h1 {
   background-position: var(--photo-left, center) var(--photo-top, center);
   background-repeat: no-repeat;
 }
-/* Cover the viewport on touch layouts and keep the photo clear for light taps. */
-.offscreen-lights {
-  position: absolute;
-  z-index: 20;
-  inset-inline-start: 16px;
-  bottom: max(86px, calc(env(safe-area-inset-bottom) + 72px));
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 24px;
-  background: #101714dc;
-}
-.offscreen-lights button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: 50%;
-  color: #e7d59e;
-  background: transparent;
-  cursor: pointer;
-}
-.offscreen-lights button span {
-  width: 9px;
-  height: 9px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-}
-.offscreen-lights button[aria-pressed="true"] span {
-  background: currentColor;
-  box-shadow: 0 0 8px #f4d57699;
-}
 .work-fallback {
   position: absolute;
   z-index: 20;
@@ -2018,14 +1985,19 @@ html[lang="fa"] .room-copy h1 {
 }
 @media (max-width: 1024px), (aspect-ratio < 0.85) {
   .house-tour {
-    --photo-width: max(100vw, calc(100svh * var(--photo-aspect)));
+    --photo-width: min(100vw, calc(100svh * var(--photo-aspect)));
     --photo-height: calc(var(--photo-width) / var(--photo-aspect));
     --photo-top: calc(50% - var(--photo-height) / 2);
-    --photo-left: clamp(
-      calc(100vw - var(--photo-width)),
-      calc(50vw - var(--photo-width) * var(--initial-focus, 0.5)),
-      0px
-    );
+    --photo-left: calc(50% - var(--photo-width) / 2);
+    background: radial-gradient(ellipse at 50% 46%, #2d3025, #171d19 47%, #111613 83%);
+  }
+  .house-tour::after {
+    background: none;
+    inset: var(--photo-top) 0 auto;
+    block-size: var(--photo-height);
+    box-shadow:
+      0 0 0 1px #e4d4a529,
+      0 20px 46px #0005;
   }
   .house-tour[data-room] .photographic-fallback img {
     filter: none;
@@ -2084,7 +2056,7 @@ html[lang="fa"] .room-copy h1 {
     padding: 0;
   }
   .arrival-invitation {
-    top: 54%;
+    top: calc(var(--photo-top) + var(--photo-height) + 52px);
     width: auto;
   }
 }
@@ -2108,4 +2080,166 @@ html[lang="fa"] .room-copy h1 {
 .house-dialog[data-panel="work"] .gallery-caption,
 .house-dialog[data-panel="work"] .gallery-details {
   width: 100%;
+}
+
+@media (max-width: 1024px) and (orientation: portrait), (aspect-ratio < 0.85) {
+  .house-tour {
+    --photo-width: min(
+      calc(100vw / var(--portrait-visible-span, 0.85)),
+      calc(100svh * var(--photo-aspect))
+    );
+    --mobile-glow: #5a492b;
+    background:
+      radial-gradient(
+        ellipse at 86% 37%,
+        color-mix(in srgb, var(--mobile-glow) 58%, transparent),
+        transparent 66%
+      ),
+      linear-gradient(165deg, #171c19 4%, #202920 64%, #0c120f);
+  }
+  .house-tour[data-room="wellness"] {
+    --mobile-glow: #205d58;
+  }
+  .house-tour[data-room="work"] {
+    --mobile-glow: #684128;
+  }
+  .house-tour[data-room="journal"] {
+    --mobile-glow: #334d69;
+  }
+  .house-tour[data-room="project"] {
+    --mobile-glow: #61503a;
+  }
+  .house-tour .room-copy {
+    top: auto;
+    bottom: calc(100% - var(--photo-top) + 28px);
+    inset-inline: 24px;
+    max-width: 580px;
+  }
+  .house-tour .room-copy h1 {
+    font-size: clamp(28px, 6vw, 46px);
+    font-weight: 650;
+    letter-spacing: normal;
+  }
+  .house-tour .room-copy > p {
+    display: block;
+    font-size: clamp(12px, 2.7vw, 16px);
+    line-height: 1.7;
+    color: #d3d4c7;
+    margin: 8px 0 0;
+  }
+  .house-tour[data-arrived="false"][data-room="entrance"] .room-copy > p {
+    opacity: 1;
+  }
+  .television-projection[data-screen-on="false"] .tv-scene-toggle {
+    font-size: 58px;
+  }
+  .television-projection[data-screen-on="true"] .tv-scene-toggle {
+    inset: 0 0 auto auto;
+    width: 145px;
+    height: 150px;
+  }
+  .television-projection[data-screen-on="true"] .tv-scene-toggle::after {
+    width: 20px;
+    height: 20px;
+  }
+}
+@media (max-width: 1024px) and (orientation: landscape) {
+  .house-tour::after {
+    inset: 0;
+    block-size: auto;
+    box-shadow: none;
+    background: linear-gradient(180deg, #070a0b9c, transparent 30%, transparent 76%, #070a0bb8);
+  }
+  .arrival-invitation {
+    top: 68%;
+  }
+}
+
+/* Keep the media dominant inside the physical screen at every viewport. */
+.television-screen .tv-gallery .gallery-viewport,
+.television-screen .tv-gallery[data-expanded="true"] .gallery-viewport {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 360px;
+  overflow: hidden;
+}
+.television-screen .tv-gallery .gallery-slide {
+  height: 100%;
+  width: 100%;
+  aspect-ratio: auto;
+}
+.television-screen .tv-gallery .gallery-caption {
+  position: absolute;
+  inset: 360px 0 0;
+  width: auto;
+  margin: 0;
+  padding-inline: 38px 108px;
+  background: #101714;
+  border-block-start: 1px solid #e7d59e38;
+}
+.television-screen .gallery-caption > div:first-child {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.television-screen .gallery-caption h3 {
+  font-size: 39px;
+  line-height: 1.3;
+}
+.television-screen .gallery-instagram {
+  font-size: 28px;
+  white-space: nowrap;
+}
+.television-screen .slide-corner {
+  display: none;
+}
+@font-face {
+  font-family: Estedad;
+  src: url("/fonts/estedad-arabic.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+html[lang="fa"] .immersive-home {
+  font-family: Estedad, "Vazirmatn Variable", sans-serif;
+}
+.room-nav-photo {
+  display: none;
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .house-navigation {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(90px, 1fr) minmax(0, 1fr);
+    gap: 5px;
+    min-height: 76px;
+    padding: 5px;
+    border-radius: 17px;
+  }
+  .house-navigation > button:not(.tour-motion) {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    height: 66px;
+    border-radius: 11px;
+    color: #fff3d4;
+    font-size: 19px;
+  }
+  .house-navigation > button:disabled {
+    visibility: hidden;
+  }
+  .room-nav-photo {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    display: block;
+    background:
+      linear-gradient(#171b1666, #141914bf),
+      var(--room-preview) center / cover;
+  }
+  .contact-shortcut {
+    bottom: max(106px, calc(env(safe-area-inset-bottom) + 99px));
+  }
 }
