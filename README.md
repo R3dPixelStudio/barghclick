@@ -1,8 +1,16 @@
-# BarghClick — the interactive house
+# BarghClick | An electrical contractor’s interactive portfolio
 
-Persian-first electrical contracting experience: a dark luxury-villa arrival and four photographic interior scenes with independent shader-controlled lighting, no-scroll Next/Previous navigation, a TV portfolio carousel and a desk-based project brief. Next.js exports public HTML and private sign-in shells; one Cloudflare Worker and one D1 database run the CMS, journal, media, client progress accounts and optional Groq assistant.
+Visitors explore a house, switch individual lights on and off, and browse completed installations on a TV inside the scene. The experience opens in Persian and also supports English.
 
-**Publication gate:** all changes in this revision remain local. Ask the owner to review localhost and publish to GitHub only after the exact approval **OK PUBLISH THIS NOW**. See [commercial strategy](docs/COMMERCIAL-STRATEGY.md) for the proposed major-project and bounded-job operating model.
+## How it works
+
+The rooms use photographs. Shaders change the lighting on each photograph, so the position of each switch and the alignment of the TV need to stay accurate as the screen changes.
+
+- [Scene configuration](src/shared/config/scene-plates.ts) defines image anchors, TV corners and mobile framing.
+- [Lighting configuration](src/shared/config/lighting.ts) maps light sources to controls and the areas they affect.
+- [Experience guide](docs/EXPERIENCE.md) covers room transitions, camera behavior, browser history and the gallery.
+
+Next.js exports public pages and sign-in views. A Cloudflare Worker and D1 support content editing, the journal and client project updates.
 
 ## Local preview
 
@@ -74,6 +82,8 @@ Published portfolio items with at least 180 description characters in a language
 The assistant uses server-only Groq credentials, owner-editable persona/knowledge/model, a 20-request/hour hashed-IP cap, bounded history and a 20-second provider timeout. It cannot change content or submit enquiries. Replies are plain text; contract output is an editable initial draft. Chats stay in browser memory and are sent to Groq for generation. Provider failure preserves the visitor's input and does not substitute a fictional AI reply. No live provider request has been verified without a supplied key.
 
 ## Deployment and verification
+
+**Publication gate:** all changes in this revision remain local. Ask the owner to review localhost and publish to GitHub only after the exact approval **OK PUBLISH THIS NOW**. See [commercial strategy](docs/COMMERCIAL-STRATEGY.md) for the proposed major-project and bounded-job operating model.
 
 See [Cloudflare deployment](docs/DEPLOYMENT.md) for one D1 database, generated admin credentials, optional Groq, Git integration and a future domain. No Access/Zero Trust, R2, KV or payment provider is used. This targets **Workers with static assets**; a plain static Pages upload does not run its CMS/API.
 
